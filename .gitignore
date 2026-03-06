@@ -1,0 +1,5 @@
+.telegram_config.json
+.chrome-debug-profile/
+__pycache__/
+*.pyc
+README_FOR_CODEX.md

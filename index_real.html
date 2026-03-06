@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-AI Chat - Real Mode</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.35; transform: scale(1); }
+            50% { opacity: 0.55; transform: scale(1.06); }
+        }
+
+        @keyframes slide-in {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-pulse-glow { animation: pulse-glow 4s ease-in-out infinite; }
+        .message-enter { animation: slide-in 0.22s ease-out; }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .chatgpt-gradient { background: linear-gradient(135deg, #10a37f, #1a7f64); }
+        .gemini-gradient { background: linear-gradient(135deg, #3f8cff, #6f4dff); }
+        .openclaw-gradient { background: linear-gradient(135deg, #2563eb, #06b6d4); }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 text-white">
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-10 -left-12 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply blur-3xl opacity-20 animate-pulse-glow"></div>
+        <div class="absolute -bottom-10 -right-14 w-96 h-96 bg-cyan-500 rounded-full mix-blend-multiply blur-3xl opacity-20 animate-pulse-glow" style="animation-delay: 1.8s;"></div>
+    </div>
+
+    <div class="relative z-10 flex flex-col h-screen">
+        <header class="glass border-b border-white/10 px-5 py-4">
+            <div class="max-w-7xl mx-auto flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="flex -space-x-2">
+                        <div class="w-10 h-10 rounded-full chatgpt-gradient flex items-center justify-center border-2 border-white/25">
+                            <span class="text-sm font-bold">G</span>
+                        </div>
+                        <div class="w-10 h-10 rounded-full gemini-gradient flex items-center justify-center border-2 border-white/25">
+                            <span class="text-sm font-bold">G</span>
+                        </div>
+                        <div class="w-10 h-10 rounded-full openclaw-gradient flex items-center justify-center border-2 border-white/25">
+                            <span class="text-sm font-bold">O</span>
+                        </div>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight">Multi-AI Chat</h1>
+                        <p class="text-xs text-slate-400">ChatGPT + Gemini + OpenClaw</p>
+                    </div>
+                </div>
+
+                <div id="status" class="flex items-center space-x-2 px-4 py-2 rounded-full bg-yellow-500/20 border border-yellow-500/30">
+                    <div class="w-2 h-2 rounded-full bg-yellow-300 animate-pulse"></div>
+                    <span class="text-sm text-yellow-200">连接中</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 flex overflow-hidden">
+            <aside class="w-[360px] max-w-[92vw] glass border-r border-white/10 p-5 overflow-y-auto">
+                <h2 class="text-lg font-semibold mb-4">配置</h2>
+
+                <div class="mb-5">
+                    <label class="block text-sm font-medium text-slate-300 mb-2">话题</label>
+                    <textarea
+                        id="topic"
+                        rows="3"
+                        class="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                        placeholder="输入讨论主题，可@chatgpt @gemini @openclaw 点名"
+                    ></textarea>
+                    <p class="text-xs text-slate-400 mt-2">提示：可输入 `@chatgpt @gemini 互相反驳后给统一结论`</p>
+                </div>
+
+                <div class="mb-5">
+                    <label class="block text-sm font-medium text-slate-300 mb-3">参与 AI</label>
+                    <div class="space-y-3">
+                        <label class="flex items-center space-x-3 cursor-pointer">
+                            <input type="checkbox" id="use-chatgpt" checked class="w-5 h-5 rounded">
+                            <div class="w-8 h-8 rounded-lg chatgpt-gradient flex items-center justify-center">
+                                <span class="text-xs font-bold">G</span>
+                            </div>
+                            <span class="text-sm text-slate-300">ChatGPT</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer">
+                            <input type="checkbox" id="use-gemini" checked class="w-5 h-5 rounded">
+                            <div class="w-8 h-8 rounded-lg gemini-gradient flex items-center justify-center">
+                                <span class="text-xs font-bold">G</span>
+                            </div>
+                            <span class="text-sm text-slate-300">Gemini</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer">
+                            <input type="checkbox" id="use-openclaw" checked class="w-5 h-5 rounded">
+                            <div class="w-8 h-8 rounded-lg openclaw-gradient flex items-center justify-center">
+                                <span class="text-xs font-bold">O</span>
+                            </div>
+                            <span class="text-sm text-slate-300">OpenClaw</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mb-5">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-300 mb-2">轮数</label>
+                        <input
+                            type="number"
+                            id="rounds"
+                            value="3"
+                            min="1"
+                            max="10"
+                            class="w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
+                        >
+                    </div>
+                    <div class="flex items-end">
+                        <label class="inline-flex items-center space-x-2 text-sm text-slate-300">
+                            <input type="checkbox" id="notify-telegram" class="w-4 h-4 rounded">
+                            <span>结束后发 Telegram</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="mb-5">
+                    <label class="inline-flex items-center space-x-2 text-sm text-slate-300">
+                        <input type="checkbox" id="interaction-mode" checked class="w-4 h-4 rounded">
+                        <span>互动讨论模式（自动综合最终结论）</span>
+                    </label>
+                </div>
+
+                <button
+                    id="start-btn"
+                    class="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-semibold transition disabled:opacity-60 disabled:cursor-not-allowed mb-3"
+                >
+                    🚀 开始对话
+                </button>
+
+                <div class="grid grid-cols-2 gap-2 mb-5">
+                    <button id="self-check-btn" class="py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 transition text-sm font-medium">
+                        🔍 自检连通性
+                    </button>
+                    <button id="stop-btn" class="py-2 rounded-lg bg-rose-600/80 hover:bg-rose-500 transition text-sm font-medium">
+                        ⏹ 停止
+                    </button>
+                </div>
+
+                <div class="mb-5 p-3 rounded-xl bg-slate-900/60 border border-slate-700">
+                    <div class="text-sm font-semibold text-slate-200 mb-2">连通性结果</div>
+                    <pre id="self-check-output" class="text-xs text-slate-300 whitespace-pre-wrap leading-relaxed">点击“自检连通性”查看 ChatGPT / Gemini / OpenClaw 状态</pre>
+                </div>
+
+                <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-400/20 mb-4">
+                    <h3 class="text-sm font-semibold text-blue-200 mb-2">Telegram 配置</h3>
+                    <label class="inline-flex items-center space-x-2 text-xs text-slate-300 mb-3">
+                        <input type="checkbox" id="tg-enabled" class="w-4 h-4 rounded">
+                        <span>启用 Telegram 推送</span>
+                    </label>
+                    <div class="space-y-2">
+                        <input
+                            id="tg-token"
+                            type="password"
+                            placeholder="Bot Token (123456:ABC...)"
+                            class="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-white"
+                        >
+                        <input
+                            id="tg-chat-id"
+                            type="text"
+                            placeholder="Chat ID (例如 123456789)"
+                            class="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-white"
+                        >
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mt-3">
+                        <button id="tg-save-btn" class="py-2 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 transition text-xs font-medium">保存配置</button>
+                        <button id="tg-test-btn" class="py-2 rounded-lg bg-sky-600/80 hover:bg-sky-500 transition text-xs font-medium">测试发送</button>
+                    </div>
+                    <div id="tg-status" class="text-xs text-slate-300 mt-2">未加载</div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-800/50 border border-slate-700">
+                    <ul class="text-xs text-slate-300 space-y-1 leading-relaxed">
+                        <li>• 真实模式需 Chrome 调试端口 9222</li>
+                        <li>• 自检按钮会验证输入框和登录状态</li>
+                        <li>• 天气等富卡片回复会自动清洗排版噪音</li>
+                        <li>• 可在主题或追问里使用 @chatgpt @gemini @openclaw 点名</li>
+                    </ul>
+                </div>
+            </aside>
+
+            <main class="flex-1 flex flex-col">
+                <div id="chat-container" class="flex-1 overflow-y-auto p-6 space-y-4">
+                    <div class="text-center py-12">
+                        <div class="text-5xl mb-3">🤖</div>
+                        <h2 class="text-2xl font-bold mb-2">等待连接后开始</h2>
+                        <p class="text-slate-400">系统会在上方状态栏显示当前模式</p>
+                    </div>
+                </div>
+                <div class="border-t border-white/10 px-4 py-3 glass">
+                    <div class="flex gap-2">
+                        <input
+                            id="followup-input"
+                            type="text"
+                            class="flex-1 px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white placeholder-slate-500"
+                            placeholder="追问并@点名，例如：@openclaw 结合前两位观点给最终执行方案"
+                        >
+                        <button id="followup-btn" class="px-4 py-2 rounded-lg bg-violet-600/80 hover:bg-violet-500 transition text-sm font-medium">
+                            发送追问
+                        </button>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        const chatContainer = document.getElementById("chat-container");
+        const startBtn = document.getElementById("start-btn");
+        const stopBtn = document.getElementById("stop-btn");
+        const selfCheckBtn = document.getElementById("self-check-btn");
+        const selfCheckOutput = document.getElementById("self-check-output");
+        const topicInput = document.getElementById("topic");
+        const roundsInput = document.getElementById("rounds");
+        const notifyTelegramInput = document.getElementById("notify-telegram");
+        const interactionModeInput = document.getElementById("interaction-mode");
+        const followupInput = document.getElementById("followup-input");
+        const followupBtn = document.getElementById("followup-btn");
+
+        const tgEnabled = document.getElementById("tg-enabled");
+        const tgToken = document.getElementById("tg-token");
+        const tgChatId = document.getElementById("tg-chat-id");
+        const tgSaveBtn = document.getElementById("tg-save-btn");
+        const tgTestBtn = document.getElementById("tg-test-btn");
+        const tgStatus = document.getElementById("tg-status");
+
+        let ws = null;
+        let reconnectTimer = null;
+        let reconnectAttempts = 0;
+        let shouldReconnect = true;
+        let isRunning = false;
+        let hasStartedConversation = false;
+
+        function getWsUrl() {
+            const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+            return `${protocol}://${window.location.host}/ws`;
+        }
+
+        async function apiJson(url, options = {}) {
+            const resp = await fetch(url, {
+                headers: { "Content-Type": "application/json" },
+                ...options
+            });
+            if (!resp.ok) {
+                throw new Error(`HTTP ${resp.status}`);
+            }
+            return await resp.json();
+        }
+
+        function escapeHtml(text) {
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function normalizeContent(content) {
+            return String(content || "").replace(/\n{3,}/g, "\n\n").trim();
+        }
+
+        function setRunningState(running) {
+            isRunning = running;
+            const canSend = !!ws && ws.readyState === WebSocket.OPEN && !running;
+            startBtn.disabled = !canSend;
+            followupBtn.disabled = !(canSend && hasStartedConversation);
+            startBtn.textContent = running ? "⏳ 对话进行中..." : "🚀 开始对话";
+            followupBtn.textContent = running ? "处理中..." : "发送追问";
+        }
+
+        function updateStatus(status, color) {
+            const statusDiv = document.getElementById("status");
+            const colorClass = {
+                green: "bg-green-500/20 border-green-500/30 text-green-200",
+                yellow: "bg-yellow-500/20 border-yellow-500/30 text-yellow-200",
+                red: "bg-red-500/20 border-red-500/30 text-red-200"
+            };
+            statusDiv.className = `flex items-center space-x-2 px-4 py-2 rounded-full border ${colorClass[color] || colorClass.yellow}`;
+            statusDiv.querySelector("span").textContent = status;
+        }
+
+        function getGradient(ai) {
+            const gradients = {
+                ChatGPT: "chatgpt-gradient",
+                Gemini: "gemini-gradient",
+                OpenClaw: "openclaw-gradient",
+                System: "bg-slate-600"
+            };
+            return gradients[ai] || "bg-blue-500";
+        }
+
+        function getIcon(ai) {
+            const icons = {
+                ChatGPT: "🤖",
+                Gemini: "✨",
+                OpenClaw: "⚡",
+                System: "ℹ️",
+                User: "🧑"
+            };
+            return icons[ai] || "💬";
+        }
+
+        function removeThinkingMessage() {
+            const thinking = document.querySelector(".thinking-msg");
+            if (thinking) thinking.remove();
+        }
+
+        function addThinkingMessage(ai, payload) {
+            removeThinkingMessage();
+            const metaText = payload.round
+                ? `第 ${payload.round} 轮 · ${payload.step}/${payload.total_steps}`
+                : "正在思考...";
+            const msgDiv = document.createElement("div");
+            msgDiv.className = "message-enter flex space-x-3 thinking-msg";
+            msgDiv.innerHTML = `
+                <div class="w-10 h-10 rounded-lg ${getGradient(ai)} flex items-center justify-center">
+                    <span class="text-lg">${getIcon(ai)}</span>
+                </div>
+                <div class="flex-1 glass rounded-2xl p-4">
+                    <div class="flex items-center space-x-2 mb-2">
+                        <span class="font-semibold">${escapeHtml(ai)}</span>
+                        <span class="text-xs text-slate-400">${escapeHtml(metaText)}</span>
+                    </div>
+                    <div class="flex space-x-1">
+                        <div class="w-2 h-2 bg-blue-400 rounded-full animate-bounce"></div>
+                        <div class="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style="animation-delay: 0.2s;"></div>
+                        <div class="w-2 h-2 bg-teal-400 rounded-full animate-bounce" style="animation-delay: 0.4s;"></div>
+                    </div>
+                </div>
+            `;
+            chatContainer.appendChild(msgDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function addMessage(ai, content, payload = {}) {
+            const msgDiv = document.createElement("div");
+            msgDiv.className = "message-enter flex space-x-3";
+
+            const label = payload.round
+                ? `第 ${payload.round} 轮 · ${payload.step}/${payload.total_steps}`
+                : new Date().toLocaleTimeString();
+
+            msgDiv.innerHTML = `
+                <div class="w-10 h-10 rounded-lg ${getGradient(ai)} flex items-center justify-center">
+                    <span class="text-lg">${getIcon(ai)}</span>
+                </div>
+                <div class="flex-1 glass rounded-2xl p-4">
+                    <div class="flex items-center space-x-2 mb-2">
+                        <span class="font-semibold">${escapeHtml(ai)}</span>
+                        <span class="text-xs text-slate-400">${escapeHtml(label)}</span>
+                    </div>
+                    <p class="text-slate-100 whitespace-pre-wrap leading-relaxed">${escapeHtml(normalizeContent(content))}</p>
+                </div>
+            `;
+            chatContainer.appendChild(msgDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function formatSelfCheck(data) {
+            const lines = [];
+            lines.push(`模式: ${data.mode === "real" ? "真实模式" : "演示模式"}`);
+            lines.push(`CDP: ${data.cdp_url || "N/A"}`);
+            if (data.browser_last_error) {
+                lines.push(`浏览器错误: ${data.browser_last_error}`);
+            }
+            lines.push("");
+            const order = ["ChatGPT", "Gemini", "OpenClaw"];
+            for (const ai of order) {
+                const item = (data.agents || {})[ai];
+                if (!item) continue;
+                const sign = item.ok ? "✅" : "❌";
+                lines.push(`${sign} ${ai}: ${item.status}`);
+                if (item.details) lines.push(`   ${item.details}`);
+            }
+            return lines.join("\n");
+        }
+
+        async function runSelfCheck() {
+            selfCheckBtn.disabled = true;
+            selfCheckOutput.textContent = "正在检查...";
+            try {
+                const data = await apiJson("/api/self-check");
+                selfCheckOutput.textContent = formatSelfCheck(data);
+                addMessage("System", `连通性自检完成：\n${formatSelfCheck(data)}`);
+                if (data.mode === "real") updateStatus("真实模式", "green");
+                else updateStatus("演示模式", "yellow");
+            } catch (err) {
+                selfCheckOutput.textContent = `自检失败: ${err.message}`;
+                addMessage("System", `连通性自检失败: ${err.message}`);
+            } finally {
+                selfCheckBtn.disabled = false;
+            }
+        }
+
+        async function loadTelegramConfig() {
+            tgStatus.textContent = "加载中...";
+            try {
+                const cfg = await apiJson("/api/config/telegram");
+                tgEnabled.checked = !!cfg.enabled;
+                tgChatId.value = cfg.chat_id || "";
+                tgToken.placeholder = cfg.bot_token_masked
+                    ? `已保存: ${cfg.bot_token_masked}`
+                    : "Bot Token (123456:ABC...)";
+                tgStatus.textContent = cfg.enabled ? "Telegram 已启用" : "Telegram 未启用";
+            } catch (err) {
+                tgStatus.textContent = `加载失败: ${err.message}`;
+            }
+        }
+
+        async function saveTelegramConfig() {
+            tgStatus.textContent = "保存中...";
+            try {
+                const payload = {
+                    enabled: tgEnabled.checked,
+                    bot_token: tgToken.value.trim(),
+                    chat_id: tgChatId.value.trim()
+                };
+                const data = await apiJson("/api/config/telegram", {
+                    method: "POST",
+                    body: JSON.stringify(payload)
+                });
+                tgToken.value = "";
+                tgToken.placeholder = data.bot_token_masked
+                    ? `已保存: ${data.bot_token_masked}`
+                    : "Bot Token (123456:ABC...)";
+                tgStatus.textContent = "配置已保存";
+                addMessage("System", "Telegram 配置已保存。");
+            } catch (err) {
+                tgStatus.textContent = `保存失败: ${err.message}`;
+                addMessage("System", `Telegram 配置保存失败: ${err.message}`);
+            }
+        }
+
+        async function testTelegram() {
+            tgStatus.textContent = "发送测试中...";
+            try {
+                const data = await apiJson("/api/telegram/test", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        text: "Multi-AI Chat 测试消息：如果你看到这条说明配置成功。",
+                        enabled: tgEnabled.checked,
+                        bot_token: tgToken.value.trim(),
+                        chat_id: tgChatId.value.trim()
+                    })
+                });
+                tgStatus.textContent = data.success ? "测试发送成功" : `测试失败: ${data.message}`;
+                addMessage("System", `Telegram 测试结果: ${data.message}`);
+            } catch (err) {
+                tgStatus.textContent = `测试失败: ${err.message}`;
+                addMessage("System", `Telegram 测试失败: ${err.message}`);
+            }
+        }
+
+        function handleMessage(payload) {
+            if (payload.mode === "real") {
+                updateStatus("真实模式", "green");
+            } else if (payload.mode === "demo") {
+                updateStatus("演示模式", "yellow");
+            }
+
+            if (payload.status === "thinking") {
+                addThinkingMessage(payload.ai || "System", payload);
+                return;
+            }
+
+            removeThinkingMessage();
+            addMessage(payload.ai || "System", payload.content || "", payload);
+
+            if (payload.event === "conversation_done" || payload.event === "followup_done") {
+                setRunningState(false);
+            }
+        }
+
+        function connectWebSocket() {
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+
+            updateStatus("连接中", "yellow");
+            ws = new WebSocket(getWsUrl());
+
+            ws.onopen = () => {
+                reconnectAttempts = 0;
+                updateStatus("已连接", "green");
+                setRunningState(isRunning);
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const payload = JSON.parse(event.data);
+                    handleMessage(payload);
+                } catch (err) {
+                    console.error("Message parse failed:", err);
+                }
+            };
+
+            ws.onerror = () => {
+                updateStatus("连接错误", "red");
+            };
+
+            ws.onclose = () => {
+                setRunningState(false);
+                if (!shouldReconnect) return;
+                reconnectAttempts += 1;
+                updateStatus("已断开，重连中", "yellow");
+                const delay = Math.min(3000 + reconnectAttempts * 1000, 10000);
+                reconnectTimer = setTimeout(connectWebSocket, delay);
+            };
+        }
+
+        function sendFollowup() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert("WebSocket is not connected. Please retry.");
+                return;
+            }
+            if (!hasStartedConversation) {
+                alert("Start a main topic discussion first, then send follow-ups.");
+                return;
+            }
+            const content = followupInput.value.trim();
+            if (!content) {
+                alert("Please enter follow-up content.");
+                followupInput.focus();
+                return;
+            }
+
+            const useChatGPT = document.getElementById("use-chatgpt").checked;
+            const useGemini = document.getElementById("use-gemini").checked;
+            const useOpenClaw = document.getElementById("use-openclaw").checked;
+            if (!useChatGPT && !useGemini && !useOpenClaw) {
+                alert("Select at least one AI.");
+                return;
+            }
+
+            setRunningState(true);
+            ws.send(JSON.stringify({
+                type: "followup",
+                data: {
+                    content,
+                    use_chatgpt: useChatGPT,
+                    use_gemini: useGemini,
+                    use_openclaw: useOpenClaw
+                }
+            }));
+            followupInput.value = "";
+        }
+
+        startBtn.addEventListener("click", () => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert("WebSocket 未连接，请稍后重试。");
+                return;
+            }
+
+            const topic = topicInput.value.trim();
+            if (!topic) {
+                alert("请输入讨论话题。");
+                topicInput.focus();
+                return;
+            }
+
+            const useChatGPT = document.getElementById("use-chatgpt").checked;
+            const useGemini = document.getElementById("use-gemini").checked;
+            const useOpenClaw = document.getElementById("use-openclaw").checked;
+
+            if (!useChatGPT && !useGemini && !useOpenClaw) {
+                alert("请至少选择一个 AI。");
+                return;
+            }
+
+            const rounds = Number.parseInt(roundsInput.value, 10);
+            const safeRounds = Number.isNaN(rounds) ? 3 : Math.max(1, Math.min(10, rounds));
+            roundsInput.value = String(safeRounds);
+
+            chatContainer.innerHTML = "";
+            hasStartedConversation = true;
+            setRunningState(true);
+
+            ws.send(JSON.stringify({
+                type: "start_conversation",
+                data: {
+                    topic,
+                    use_chatgpt: useChatGPT,
+                    use_gemini: useGemini,
+                    use_openclaw: useOpenClaw,
+                    rounds: safeRounds,
+                    notify_telegram: notifyTelegramInput.checked,
+                    interaction_mode: interactionModeInput.checked
+                }
+            }));
+        });
+
+        stopBtn.addEventListener("click", () => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            ws.send(JSON.stringify({ type: "stop" }));
+        });
+
+        followupBtn.addEventListener("click", sendFollowup);
+        followupInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                sendFollowup();
+            }
+        });
+
+        selfCheckBtn.addEventListener("click", runSelfCheck);
+        tgSaveBtn.addEventListener("click", saveTelegramConfig);
+        tgTestBtn.addEventListener("click", testTelegram);
+
+        window.addEventListener("beforeunload", () => {
+            shouldReconnect = false;
+            if (ws && ws.readyState < WebSocket.CLOSING) {
+                ws.close();
+            }
+        });
+
+        connectWebSocket();
+        loadTelegramConfig();
+    </script>
+</body>
+</html>
+
